@@ -11,7 +11,12 @@
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
+        android:resizeableActivity="true"
         android:banner="@drawable/tv_banner">
+
+        <!-- Foldables: use the whole screen and resize live when folding / unfolding -->
+        <meta-data android:name="android.max_aspect" android:value="3.0" />
+        <meta-data android:name="android.supports_size_changes" android:value="true" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"

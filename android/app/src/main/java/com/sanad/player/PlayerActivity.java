@@ -3,6 +3,7 @@ package com.sanad.player;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -12,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -124,6 +126,8 @@ public class PlayerActivity extends Activity {
     super.onCreate(s);
     current = this;
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    FoldFit.useWholeWindow(this);
+    FoldFit.orient(this);
     immersive();
     try { opts = new JSONObject(getIntent().getStringExtra("opts")); } catch (Exception e) { opts = new JSONObject(); }
     live = opts.optBoolean("live", false);
@@ -205,10 +209,13 @@ public class PlayerActivity extends Activity {
     aspBtn = btn("⛶ " + ASP[0]);
     aspBtn.setOnClickListener(v -> {
       aspectMode = (aspectMode + 1) % 3;
-      view.setResizeMode(aspectMode == 0 ? AspectRatioFrameLayout.RESIZE_MODE_FIT : aspectMode == 1 ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-      aspBtn.setText("⛶ " + ASP[aspectMode]);
+      if (foldOpen) getSharedPreferences("player", MODE_PRIVATE).edit().putInt("aspectFold", aspectMode).apply();
+      applyAspect();
     });
     topBar.addView(aspBtn);
+    foldOpen = FoldFit.isOpen(this);
+    if (foldOpen) aspectMode = foldAspect();
+    applyAspect();
     if (live && chans != null && chans.length() > 1) {
       TextView up = btn("▲"), dn = btn("▼"), lst = btn("☰ القنوات");
       up.setOnClickListener(v -> zap(-1));
@@ -273,6 +280,14 @@ public class PlayerActivity extends Activity {
     mlp.bottomMargin = dp(26);
     mlp.leftMargin = dp(40); mlp.rightMargin = dp(40);
     root.addView(mtTv, mlp);
+    // keep the buttons clear of the camera hole while the picture runs under it
+    if (android.os.Build.VERSION.SDK_INT >= 28) root.setOnApplyWindowInsetsListener((v, in) -> {
+      DisplayCutout dc = in.getDisplayCutout();
+      int l = dc == null ? 0 : dc.getSafeInsetLeft(), t = dc == null ? 0 : dc.getSafeInsetTop(), r = dc == null ? 0 : dc.getSafeInsetRight();
+      topBar.setPadding(dp(14) + l, dp(10) + t, dp(14) + r, dp(10));
+      if (chList != null) chList.setPadding(l, t, r, 0);
+      return in;
+    });
     setContentView(root);
 
     view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
@@ -284,6 +299,27 @@ public class PlayerActivity extends Activity {
     buildPlayer();
     if (live) startChannel(); else startVod(opts.optLong("start", 0));
     ui.postDelayed(badgeTick, 1000);
+  }
+
+  // ---- foldables: the open screen fills edge to edge by default; the viewer's own choice there is remembered ----
+  boolean foldOpen = false;
+  int foldAspect() { return getSharedPreferences("player", MODE_PRIVATE).getInt("aspectFold", 2); }
+
+  @SuppressLint("SetTextI18n")
+  void applyAspect() {
+    view.setResizeMode(aspectMode == 0 ? AspectRatioFrameLayout.RESIZE_MODE_FIT : aspectMode == 1 ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+    aspBtn.setText("⛶ " + ASP[aspectMode]);
+  }
+
+  @Override public void onConfigurationChanged(Configuration c) {
+    super.onConfigurationChanged(c);
+    FoldFit.orient(this);
+    immersive();
+    boolean open = FoldFit.isOpen(this);
+    if (open == foldOpen) return;
+    foldOpen = open;
+    aspectMode = open ? foldAspect() : 0;
+    applyAspect();
   }
 
   final Runnable badgeTick = new Runnable() { public void run() { updateBadge(); ui.postDelayed(this, 1000); } };

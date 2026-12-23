@@ -1,5 +1,6 @@
 package com.sanad.player;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -11,6 +12,15 @@ public class MainActivity extends BridgeActivity {
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(SanadNativePlugin.class);
     super.onCreate(savedInstanceState);
+    FoldFit.useWholeWindow(this);
+    FoldFit.orient(this);
+    immersive();
+  }
+
+  @Override
+  public void onConfigurationChanged(Configuration c) {
+    super.onConfigurationChanged(c);
+    FoldFit.orient(this);
     immersive();
   }
 
