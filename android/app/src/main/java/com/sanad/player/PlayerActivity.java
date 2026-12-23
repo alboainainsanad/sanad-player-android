@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -16,6 +17,10 @@ import android.util.TypedValue;
 import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.PixelCopy;
+import android.view.ScaleGestureDetector;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -209,12 +214,23 @@ public class PlayerActivity extends Activity {
     aspBtn = btn("⛶ " + ASP[0]);
     aspBtn.setOnClickListener(v -> {
       aspectMode = (aspectMode + 1) % 3;
-      if (foldOpen) getSharedPreferences("player", MODE_PRIVATE).edit().putInt("aspectFold", aspectMode).apply();
+      extra = 1f;
+      savePicture();
       applyAspect();
     });
     topBar.addView(aspBtn);
+    TextView minus = btn("－"), plus = btn("＋");
+    minus.setOnClickListener(v -> resizeBy(1 / 1.06f));
+    plus.setOnClickListener(v -> resizeBy(1.06f));
+    topBar.addView(minus);
+    topBar.addView(plus);
+    pinch = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+      @Override public boolean onScale(ScaleGestureDetector d) { resizeBy(d.getScaleFactor()); return true; }
+    });
+    pinch.setQuickScaleEnabled(false);
+    view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) ui.post(this::layoutPicture); });
     foldOpen = FoldFit.isOpen(this);
-    if (foldOpen) aspectMode = foldAspect();
+    loadPicture();
     applyAspect();
     if (live && chans != null && chans.length() > 1) {
       TextView up = btn("▲"), dn = btn("▼"), lst = btn("☰ القنوات");
@@ -299,16 +315,88 @@ public class PlayerActivity extends Activity {
     buildPlayer();
     if (live) startChannel(); else startVod(opts.optLong("start", 0));
     ui.postDelayed(badgeTick, 1000);
+    ui.postDelayed(barTick, 1500);
   }
 
   // ---- foldables: the open screen fills edge to edge by default; the viewer's own choice there is remembered ----
   boolean foldOpen = false;
-  int foldAspect() { return getSharedPreferences("player", MODE_PRIVATE).getInt("aspectFold", 2); }
+  float extra = 1f;               // the viewer's own enlargement on top of the mode
+  final BlackBars bars = new BlackBars();
+  ScaleGestureDetector pinch;
+  boolean pinching = false;
+
+  void loadPicture() {
+    android.content.SharedPreferences p = getSharedPreferences("player", MODE_PRIVATE);
+    aspectMode = foldOpen ? p.getInt("foldMode", 2) : 0;
+    extra = foldOpen ? p.getFloat("foldExtra", 1f) : 1f;
+  }
+  void savePicture() {
+    if (foldOpen) getSharedPreferences("player", MODE_PRIVATE).edit().putInt("foldMode", aspectMode).putFloat("foldExtra", extra).apply();
+  }
+  void resizeBy(float f) {
+    extra = Math.max(0.6f, Math.min(3f, extra * f));
+    if (Math.abs(extra - 1f) < 0.02f) extra = 1f;
+    savePicture();
+    applyAspect();
+  }
+
+  /** Sizes the picture: mode, minus the film's own black bars, times the viewer's enlargement. */
+  void layoutPicture() {
+    View frame = view.findViewById(androidx.media3.ui.R.id.exo_content_frame);
+    int w = view.getWidth(), h = view.getHeight();
+    if (frame == null || w == 0 || h == 0 || player == null) return;
+    float k = extra;
+    VideoSize vs = player.getVideoSize();
+    float cut = 1f - 2f * bars.fraction();
+    if (cut < 1f && vs.width > 0 && vs.height > 0 && aspectMode != 1) {
+      float byWidth = w * (float) vs.height / (vs.width * vs.pixelWidthHeightRatio);
+      k *= aspectMode == 2 ? Math.max(h / cut, byWidth) / Math.max(h, byWidth) : Math.min(h / cut, byWidth) / Math.min(h, byWidth);
+    }
+    int fw = Math.round(w * k), fh = Math.round(h * k);
+    ViewGroup.LayoutParams lp = frame.getLayoutParams();
+    if (lp.width == fw && lp.height == fh) return;
+    frame.setLayoutParams(new FrameLayout.LayoutParams(fw, fh, Gravity.CENTER));
+  }
+
+  /** Looks at a tiny copy of the current frame every 1.5 s for bars baked into the film. */
+  final Runnable barTick = new Runnable() { public void run() {
+    ui.postDelayed(this, 1500);
+    View s = view.getVideoSurfaceView();
+    if (live || player == null || !player.isPlaying() || !(s instanceof SurfaceView)) return;
+    try {
+      Bitmap b = Bitmap.createBitmap(BlackBars.W, BlackBars.H, Bitmap.Config.ARGB_8888);
+      PixelCopy.request((SurfaceView) s, b, res -> {
+        if (res == PixelCopy.SUCCESS && !isFinishing()) {
+          float was = bars.fraction();
+          bars.add(b);
+          if (Math.abs(bars.fraction() - was) > 0.004f) layoutPicture();
+        }
+        b.recycle();
+      }, ui);
+    } catch (IllegalArgumentException e) { /* surface not ready yet */ }
+  } };
+
+  @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    if (pinch != null) pinch.onTouchEvent(e);
+    if (e.getPointerCount() > 1 && !pinching) {
+      pinching = true;
+      MotionEvent c = MotionEvent.obtain(e);
+      c.setAction(MotionEvent.ACTION_CANCEL);
+      super.dispatchTouchEvent(c);
+      c.recycle();
+    }
+    if (!pinching) return super.dispatchTouchEvent(e);
+    int a = e.getActionMasked();
+    if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) pinching = false;
+    return true;
+  }
 
   @SuppressLint("SetTextI18n")
   void applyAspect() {
     view.setResizeMode(aspectMode == 0 ? AspectRatioFrameLayout.RESIZE_MODE_FIT : aspectMode == 1 ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-    aspBtn.setText("⛶ " + ASP[aspectMode]);
+    aspBtn.setText("⛶ " + ASP[aspectMode] + (extra == 1f ? "" : " " + Math.round(extra * 100) + "%"));
+    cmpBtn.setVisibility(getResources().getConfiguration().screenWidthDp < 760 ? View.GONE : View.VISIBLE);
+    layoutPicture();
   }
 
   @Override public void onConfigurationChanged(Configuration c) {
@@ -316,9 +404,7 @@ public class PlayerActivity extends Activity {
     FoldFit.orient(this);
     immersive();
     boolean open = FoldFit.isOpen(this);
-    if (open == foldOpen) return;
-    foldOpen = open;
-    aspectMode = open ? foldAspect() : 0;
+    if (open != foldOpen) { foldOpen = open; loadPicture(); }
     applyAspect();
   }
 
@@ -370,7 +456,7 @@ public class PlayerActivity extends Activity {
         errTv.setVisibility(View.VISIBLE);
       }
       @Override public void onTracksChanged(Tracks tracks) { checkHdr(tracks); checkSubs(tracks); }
-      @Override public void onVideoSizeChanged(VideoSize vs) { updateBadge(); }
+      @Override public void onVideoSizeChanged(VideoSize vs) { updateBadge(); bars.reset(); layoutPicture(); }
       @Override public void onCues(CueGroup cg) {
         if (!mtOn) return;
         StringBuilder b = new StringBuilder();
