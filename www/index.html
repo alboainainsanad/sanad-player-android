@@ -434,8 +434,16 @@ body.pm .toast{bottom:auto;top:64px;font-size:13px;padding:8px 16px;opacity:.95}
 .andr{--sat:var(--safe-area-inset-top,0px);--sab:var(--safe-area-inset-bottom,0px);--sis:var(--safe-area-inset-left,0px);--sie:var(--safe-area-inset-right,0px);--rail:calc(68px + var(--sis))}
 .andr[dir=rtl]{--sis:var(--safe-area-inset-right,0px);--sie:var(--safe-area-inset-left,0px)}
 .andr #rail{padding-top:calc(14px + var(--sat));padding-bottom:calc(14px + var(--sab));padding-inline-start:calc(10px + var(--sis))}.andr #rail:hover{width:calc(224px + var(--sis))}
-.vsel{display:flex;flex-direction:column}.t10h>*{white-space:nowrap}.t10p button{white-space:nowrap}
-@media (max-height:480px){.mob .vsel{flex-direction:row;gap:4px;margin:0 6px 8px}.mob .vsel .vqf{margin:0;width:50%;min-width:0;font-size:12px;padding:6px 4px}}
+
+/* categories in sections + filter bar above the posters */
+.vbar{display:flex;gap:8px;align-items:center;padding:6px 12px;overflow-x:auto;flex-shrink:0;scrollbar-width:none}.vbar>*{flex:0 0 auto!important;width:auto!important;margin:0!important;white-space:nowrap}.vbar .vqf{padding:8px 10px;font-size:13px;border-radius:10px}.vbar .li{padding:8px 12px;font-size:13px;border-radius:10px}.vbar .vmp{padding-bottom:6px}
+.sech{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;margin-top:6px;border-radius:12px;background:var(--p2);font-size:14px;font-weight:800;text-align:start}.sech span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sech em{font-style:normal;font-size:12px;color:var(--mu)}.sech i{font-style:normal;color:var(--mu);transition:transform .15s}
+.secb.open .sech i{transform:rotate(180deg)}.secb .seci{display:none;padding-inline-start:6px}.secb.open .seci,.finding .secb .seci{display:block}.secb[hidden],.li[hidden]{display:none!important}
+.gsech{padding:12px 12px 4px;font-size:12.5px;font-weight:800;color:var(--mu)}.finding .gsech{display:none}
+.vgroups .li span:first-child,.gpl .li span:first-child{unicode-bidi:plaintext}
+.mob .vgroups .li:not(.foc) .ga{display:none!important}
+.t10h>*{white-space:nowrap}.t10p button{white-space:nowrap}
+@media (max-height:480px){.mob .vbar{padding:4px 10px}.mob .vgroups .li,.mob .sech{padding-block:9px}}
 @media (max-width:760px){.andr .t10s{display:none}}
 .andr .clock{inset-inline-start:auto;inset-inline-end:28px}
 .andr #screen{top:var(--sat);bottom:var(--sab);inset-inline-end:var(--sie)}
@@ -1255,6 +1263,23 @@ const SPAN=2*3600e3,ROW=68,SROW=62;
 const floor30=t=>Math.floor(t/1800e3)*1800e3;
 const chw=()=>parseInt(getComputedStyle(document.documentElement).getPropertyValue('--CHW'))||280;
 function groupsOf(arr){const m=new Map();for(const it of arr)m.set(it.group,(m.get(it.group)||0)+1);return [...m]}
+/* ---- category sections: provider categories gathered by type so a long list is easy to reach ---- */
+const SEC_V=()=>[['west','🌍',L('أجنبي','Foreign'),/أجنب|اجنب|foreign|english|انجليز|إنجليز|hollywood|هوليوود|^\W*(en|eng|us|uk)\b/i],['arab','🌙',L('عربي','Arabic'),null],['turk','🇹🇷',L('تركي','Turkish'),/turk|ترك/i],['asia','🌏',L('هندي وآسيوي','Indian & Asian'),/هند|hindi|india|bollywood|asia|آسيو|اسيو|أسيو|كوري|korea|يابان|japan|صين|chin(a|ese)|iran|ايران|إيران|pakistan|باكستان/i],['kids','🧸',L('أنمي وأطفال','Anime & kids'),/أنمي|انمي|أنيمي|انيمي|anime|animat|kids|child|cartoon|كرتون|أطفال|اطفال|disney|ديزني/i],['plat','📺',L('المنصات','Platforms'),/netflix|نتفلكس|نتفليكس|shahid|^شاهد|osn|amazon|prime|apple|hbo|\bmax\b|hulu|starz|paramount|watch ?it|viu/i],['genre','🎭',L('حسب النوع','By genre'),null],['other','📁',L('أقسام ثانية','More'),null]];
+const SEC_L=()=>[['sport','⚽',L('رياضة','Sports'),/sport|رياض|bein|بي ?ان|ssc|alkass|الكاس|الكأس|football|soccer|league|دوري|كأس|ufc|wwe|nba|formula/i],['news','📰',L('أخبار','News'),/news|أخبار|اخبار|إخبار/i],['rel','🕌',L('قرآن وديني','Religious'),/quran|قرآن|قران|islam|إسلام|اسلام|ديني/i],['kids','🧸',L('أطفال','Kids'),/kids|child|cartoon|كرتون|أطفال|اطفال|anime|أنمي|انمي/i],['movie','🎬',L('أفلام ومسلسلات','Movies & series'),/movie|film|cinema|series|drama|أفلام|افلام|سينما|مسلسل|دراما|osn|mbc|rotana|روتانا|netflix/i],['music','🎵',L('موسيقى','Music'),/music|موسيق|أغاني|اغاني|طرب/i],['doc','🔭',L('وثائقي','Documentary'),/document|وثائق|nat ?geo|discovery/i],['arab','🌙',L('عربي','Arabic'),null],['other','📁',L('أقسام ثانية','More'),null]];
+const secDefs=k=>k==='live'?SEC_L():SEC_V();
+const secMemo=new Map();
+function secOf(kind,g){const mk=(kind==='live'?'l|':'v|')+g;let v=secMemo.get(mk);if(v)return v;const t=id=>(secDefs(kind).find(x=>x[0]===id)||[])[3];const ord=kind==='live'?['sport','news','rel','kids','movie','music','doc']:['kids','turk','asia','west','plat'];
+  v=ord.find(id=>t(id).test(g));if(!v)v=AR_GRP.test(g)||/^\W*ar\b/i.test(g)?'arab':kind!=='live'&&GENRES.some(x=>x[3].test(g))?'genre':'other';secMemo.set(mk,v);return v}
+function secSort(kind,gs){const ix=new Map(secDefs(kind).map((d,i)=>[d[0],i]));return gs.map((x,i)=>[x,i]).sort((a,b)=>ix.get(secOf(kind,a[0].g))-ix.get(secOf(kind,b[0].g))||a[1]-b[1]).map(x=>x[0])}
+/* gs → [{head,items}]: quick lists first, then one block per type */
+function secBlocks(kind,gs){const q=gs.filter(g=>!g.g),c=gs.filter(g=>g.g);const out=[{id:'',items:q}];for(const d of secDefs(kind)){const it=c.filter(g=>secOf(kind,g.g)===d[0]);if(it.length)out.push({id:d[0],icon:d[1],name:d[2],items:it})}return out}
+const catSearch=n=>n>10?`<div class="vsrch csrch"><input data-cats="1" autocomplete="off" placeholder="🔎 ${L('دوّر قسم…','Find a category…')}"></div>`:'';
+function catFilter(inp){const q=norm(inp.value),box=inp.closest('.vgroups,.gpanel');if(!box)return;box.classList.toggle('finding',!!q);box.querySelectorAll('.li[data-cn]').forEach(b=>b.hidden=!!q&&!norm(b.dataset.cn).includes(q));
+  box.querySelectorAll('.secb').forEach(x=>x.hidden=!!q&&![...x.querySelectorAll('.li[data-cn]')].some(b=>!b.hidden))}
+const secOpen=(kind,id,gs)=>{const o=(store.get('secOpen',{})[kind])||{};if(o[id]!=null)return o[id];return gs.filter(g=>g.g).length<=14||gs.some(g=>g.g&&g.id===S.vodGroup[kind]&&secOf(kind,g.g)===id)};
+function toggleSec(kind,id,open){const a=store.get('secOpen',{});(a[kind]=a[kind]||{})[id]=open;store.set('secOpen',a)}
+function vodCatHTML(kind,gs){const li=g=>`<button class="li${g.id===S.vodGroup[kind]?' foc':''}" data-vg="${esc(g.id)}" data-cn="${esc(g.name)}" title="${esc(g.name)}"><span>${esc(g.name)}</span>${g.g?`<i class="ga" data-gh="1" title="${L('إخفاء المجموعة','Hide group')}">🙈</i><i class="ga" data-gl="1" title="${L('قفل بالرمز السري','Lock with PIN')}">${isLockedG(kind,g.g)?'🔓':'🔒'}</i>`:''}<span class="c">${g.n!==''?arN(g.n):''}</span></button>`;
+  const bl=secBlocks(kind,gs),plain=bl.length<=2;return bl.map(b=>!b.id||plain?`<div class="secb open">${b.items.map(li).join('')}</div>`:`<div class="secb${secOpen(kind,b.id,gs)?' open':''}"><button class="sech" data-sec="${b.id}"><span>${b.icon} ${b.name}</span><em>${arN(b.items.length)}</em><i>⌄</i></button><div class="seci">${b.items.map(li).join('')}</div></div>`).join('')}
 function orderGroups(kind,gs){const o=S.gOrder&&S.gOrder[kind];if(!o||!o.length)return gs;const ix=new Map(o.map((n,i)=>[n,i]));return gs.slice().sort((a,b)=>(ix.has(a[0])?ix.get(a[0]):1e9)-(ix.has(b[0])?ix.get(b[0]):1e9))}
 function hiddenSet(kind){return new Set(((S.hidden[S.active]||{})[kind])||[])}
 function filterLive(g=S.tvGroup){const hid=hiddenSet('live');if(g&&!g.startsWith('__')&&gLocked('live',g))return[];
@@ -1264,7 +1289,7 @@ function filterLive(g=S.tvGroup){const hid=hiddenSet('live');if(g&&!g.startsWith
   if(g==='__all')return S.live.filter(c=>!hid.has(c.group)&&visible(c));
   return S.live.filter(c=>c.group===g&&visible(c))}
 const gLabel=g=>g==='__all'?L('كل القنوات','All channels'):g==='__fav'?L('المفضلة','Favorites'):g==='__pfav'?'🕵️':g==='__rec'?L('آخر المشاهدة','Recently watched'):g;
-function tvGroupList(){const hid=hiddenSet('live');return [{id:'__all',name:gLabel('__all'),n:S.live.filter(c=>!hid.has(c.group)).length},{id:'__fav',name:'★ '+gLabel('__fav'),n:S.live.filter(c=>S.favs.has(c.key)).length},{id:'__rec',name:gLabel('__rec'),n:''},...(hasPin()?[{id:'__pfav',name:gLabel('__pfav'),n:S.unlocked?S.live.filter(c=>S.pfavs.has(c.key)).length:''}]:[]),...orderGroups('live',groupsOf(S.live)).filter(([g])=>!hid.has(g)).map(([g,n])=>({id:g,name:gName('live',g),n,g}))]}
+function tvGroupList(){const hid=hiddenSet('live');return [{id:'__all',name:gLabel('__all'),n:S.live.filter(c=>!hid.has(c.group)).length},{id:'__fav',name:'★ '+gLabel('__fav'),n:S.live.filter(c=>S.favs.has(c.key)).length},{id:'__rec',name:gLabel('__rec'),n:''},...(hasPin()?[{id:'__pfav',name:gLabel('__pfav'),n:S.unlocked?S.live.filter(c=>S.pfavs.has(c.key)).length:''}]:[]),...secSort('live',orderGroups('live',groupsOf(S.live)).filter(([g])=>!hid.has(g)).map(([g,n])=>({id:g,name:gName('live',g),n,g})))]}
 function setFav(key,mode){S.favs.delete(key);S.pfavs.delete(key);if(mode==='fav')S.favs.add(key);if(mode==='priv')S.pfavs.add(key);saveFavs();
   toast(mode==='fav'?L('تمت الإضافة للمفضلة ★','Added to favorites ★'):mode==='priv'?'🕵️ ✓':L('تمت الإزالة من المفضلة','Removed from favorites'),1500);
   if(S.pm||S.vod)renderBars();else if(S.screen==='tv')renderGrid(true)}
@@ -1345,7 +1370,7 @@ function tvEnter(){const ch=S.ch[S.gRow];if(!ch)return;const now=Date.now();cons
 function openGP(){S.gp={idx:Math.max(0,tvGroupList().findIndex(g=>g.id===S.tvGroup))};renderGP()}
 function closeGP(){S.gp=null;renderGP()}
 function renderGP(){const el=$('#gpanel');if(!el)return;if(!S.gp){el.classList.remove('open');return}const gs=tvGroupList();
-  el.innerHTML=`<div class="gph">${L('المجموعات','Groups')}<button class="x" data-gpx="1">×</button></div><div class="gpl">${gs.map((g,i)=>`<button class="li${i===S.gp.idx?' foc':''}${g.id===S.tvGroup?' cur':''}" data-gpi="${i}"><span>${esc(g.name)}</span><span class="c">${g.n!==''?arN(g.n):''}</span></button>`).join('')}</div>`;
+  el.innerHTML=`<div class="gph">${L('المجموعات','Groups')}<button class="x" data-gpx="1">×</button></div>${catSearch(gs.length)}<div class="gpl">${gs.map((g,i)=>`${g.g&&(!i||!gs[i-1].g||secOf('live',gs[i-1].g)!==secOf('live',g.g))?(d=>`<div class="gsech">${d[1]} ${d[2]}</div>`)(secDefs('live').find(d=>d[0]===secOf('live',g.g))):''}<button class="li${i===S.gp.idx?' foc':''}${g.id===S.tvGroup?' cur':''}" data-gpi="${i}" data-cn="${esc(g.name)}"><span>${esc(g.name)}</span><span class="c">${g.n!==''?arN(g.n):''}</span></button>`).join('')}</div>`;
   el.classList.add('open');const f=el.querySelector('.li.foc');if(f)f.scrollIntoView({block:'nearest'})}
 function pickGroup(id){if(id==='__pfav'&&!S.unlocked){askPin(()=>pickGroup(id));return}if(!id.startsWith('__')&&gLocked('live',id)){askPin(()=>{S.gOpen.add(gKey('live',id));pickGroup(id)},'group',id);return}S.tvGroup=id;S.ch=filterLive();S.gRow=Math.max(0,S.ch.findIndex(c=>S.playing&&c.key===S.playing.key));S.gp=null;S.gFocusT=null;renderTV()}
 const FWD=()=>RTL()?'ArrowLeft':'ArrowRight',BWD=()=>RTL()?'ArrowRight':'ArrowLeft';
@@ -1587,10 +1612,12 @@ const arRank=(a,b)=>arKind(b)-arKind(a);
 const onlyAr=()=>!!S.settings.onlyAr;
 function arSort(list){return list.map((x,i)=>[x,i]).sort((a,b)=>arKind(b[0])-arKind(a[0])||a[1]-b[1]).map(x=>x[0])}
 function vodGroups(kind){const arr=kind==='movies'?S.movies:S.series;const hid=hiddenSet(kind);const g4=arr.filter(x=>qualityOf(x).r===4).length;
-  const gs=[{id:'__cont',name:L('متابعة المشاهدة','Continue watching'),n:contList(kind).length},{id:'__fav',name:'★ '+L('المفضلة','Favorites'),n:arr.filter(x=>S.favs.has(x.key)&&visible(x)).length},...(hasPin()?[{id:'__pfav',name:'🕵️',n:S.unlocked?arr.filter(x=>S.pfavs.has(x.key)).length:''},{id:'__hid',name:'🙈',n:S.unlocked&&hid.size?arN(hid.size):''}]:[]),{id:'__new',name:L('أضيف حديثاً','Recently added'),n:''},{id:'__ar',name:'💬 '+L('عربي ومترجم','Arabic & subtitled'),n:arr.reduce((c,x)=>c+(arKind(x)>0&&!hid.has(x.group)&&visible(x)?1:0),0)}];
-  {const fn=arr.reduce((c,x)=>c+(isForeign(x)&&!hid.has(x.group)&&visible(x)?1:0),0);if(fn)gs.push({id:'__for',name:'🌍 '+L('أجنبي','Foreign'),n:fn})}
+  const gs=[{id:'__cont',name:'▶ '+L('متابعة المشاهدة','Continue watching'),n:contList(kind).length},{id:'__fav',name:'★ '+L('المفضلة','Favorites'),n:arr.filter(x=>S.favs.has(x.key)&&visible(x)).length},...(hasPin()?[{id:'__pfav',name:'🕵️',n:S.unlocked?arr.filter(x=>S.pfavs.has(x.key)).length:''},{id:'__hid',name:'🙈',n:S.unlocked&&hid.size?arN(hid.size):''}]:[]),{id:'__new',name:'🆕 '+L('أضيف حديثاً','Recently added'),n:''},{id:'__ar',name:'💬 '+L('عربي ومترجم','Arabic & subtitled'),n:arr.reduce((c,x)=>c+(arKind(x)>0&&!hid.has(x.group)&&visible(x)?1:0),0)}];
+  {const fn=arr.reduce((c,x)=>c+(isForeign(x)&&!hid.has(x.group)&&visible(x)?1:0),0);if(fn)gs.push({id:'__for',name:'🌍 '+L('كل الأجنبي','All foreign'),n:fn})}
   if(g4)gs.push({id:'__4k',name:L('جودة 4K','4K quality'),n:g4});
-  return [...gs,{id:'__all',name:L('الكل','All'),n:arr.filter(x=>!hid.has(x.group)).length},...orderGroups(kind,groupsOf(arr)).filter(([g])=>!hid.has(g)).map(([g,n])=>({id:g,name:gName(kind,g),n,g}))]}
+  const cur=S.vodGroup[kind],rank=['__all','__cont','__fav','__new','__for','__ar','__4k','__pfav','__hid'];gs.push({id:'__all',name:'▦ '+L('الكل','All'),n:arr.filter(x=>!hid.has(x.group)).length});
+  const quick=gs.filter(g=>g.id===cur||!((g.id==='__cont'||g.id==='__fav')&&!g.n)).sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id));
+  return [...quick,...orderGroups(kind,groupsOf(arr)).filter(([g])=>!hid.has(g)).map(([g,n])=>({id:g,name:gName(kind,g),n,g}))]}
 function vodFiltered(kind){const arr=kind==='movies'?S.movies:S.series;const g=S.vodGroup[kind];const hid=hiddenSet(kind);let r;
   if(g==='__pfav')r=S.unlocked?arr.filter(x=>S.pfavs.has(x.key)):[];else if(g==='__hid')r=S.unlocked?arr.filter(x=>hid.has(x.group)):[];else if(g==='__cont')r=contList(kind).filter(visible);else if(g==='__fav')r=arr.filter(x=>S.favs.has(x.key)&&visible(x));
   else if(g==='__new')r=arr.filter(x=>!hid.has(x.group)&&visible(x)).sort((a,b)=>(b.added||0)-(a.added||0)).slice(0,300);
@@ -1633,8 +1660,8 @@ function renderVGrid(kind){S.vlist=vodFiltered(kind);S.vf=Math.max(0,Math.min(S.
 function renderVOD(kind){
   S.vlist=vodFiltered(kind);S.vf=Math.max(0,Math.min(S.vf||0,S.vlist.length-1));const gs=vodGroups(kind);
   $('#screen').innerHTML=`<div class="vs"><div class="vhero" id="vhero"></div><div class="vmain">
-    <div class="vgroups"><div class="vsrch"><input id="vq" placeholder="${kind==='movies'?L('ابحث في الأفلام…','Search movies…'):L('ابحث في المسلسلات…','Search series…')}" value="${esc(S.vodSearch[kind])}"></div><div class="vsel"><select class="in vqf" data-vqf="1" title="${L('تصفية حسب الجودة','Filter by quality')}"><option value="">${L('كل الجودات','All qualities')}</option>${['4K','2K','1080p','720p','480p'].map(q=>`<option value="${q}" ${(S.vodQ||{})[kind]===q?'selected':''}>${arN(q)}</option>`).join('')}</select><select class="in vqf" id="vqy" data-vqy="1" title="${L('اختر السنة','Pick a year')}">${yearOpts(kind)}</select></div><button class="li vfb${vfCount(kind)?' on':''}" data-vfo="1"><span>🎚 ${L('فلتر: النوع، التقييم، الترجمة','Filter: genre, rating, subtitles')}</span><span class="c">${vfCount(kind)?arN(vfCount(kind)):''}</span></button>${VM.total?`<div class="vmp">${L('جاري جلب أنواع وتقييمات الأفلام من المزوّد','Fetching genres & ratings from the provider')} ${arN(VM.done)}/${arN(VM.total)}<i style="width:${VM.total?VM.done/VM.total*100:0}%"></i></div>`:''}<button class="li arf${onlyAr()?' on':''}" data-arf="1"><span>💬 ${L('العربي والمترجم بس','Arabic & subtitled only')}</span><span class="c">${onlyAr()?L('تشغيل','On'):L('إيقاف','Off')}</span></button><div class="vgl">${gs.map(g=>`<button class="li${g.id===S.vodGroup[kind]?' foc':''}" data-vg="${esc(g.id)}"><span>${esc(g.name)}</span>${g.g?`<i class="ga" data-gh="1" title="${L('إخفاء المجموعة','Hide group')}">🙈</i><i class="ga" data-gl="1" title="${L('قفل بالرمز السري','Lock with PIN')}">${isLockedG(kind,g.g)?'🔓':'🔒'}</i>`:''}<span class="c">${g.n!==''?arN(g.n):''}</span></button>`).join('')}</div></div>
-    <div class="vcol">${hiddenBar(kind)}${top10Html(kind)}<div class="vgrid" id="vgrid"></div></div></div></div>`;
+    <div class="vgroups"><div class="vsrch"><input id="vq" placeholder="${kind==='movies'?L('ابحث في الأفلام…','Search movies…'):L('ابحث في المسلسلات…','Search series…')}" value="${esc(S.vodSearch[kind])}"></div>${catSearch(gs.length)}<div class="vgl">${vodCatHTML(kind,gs)}</div></div>
+    <div class="vcol"><div class="vbar"><select class="in vqf" data-vqf="1" title="${L('تصفية حسب الجودة','Filter by quality')}"><option value="">${L('كل الجودات','All qualities')}</option>${['4K','2K','1080p','720p','480p'].map(q=>`<option value="${q}" ${(S.vodQ||{})[kind]===q?'selected':''}>${arN(q)}</option>`).join('')}</select><select class="in vqf" id="vqy" data-vqy="1" title="${L('اختر السنة','Pick a year')}">${yearOpts(kind)}</select><button class="li vfb${vfCount(kind)?' on':''}" data-vfo="1"><span>🎚 ${L('فلتر','Filter')}</span><span class="c">${vfCount(kind)?arN(vfCount(kind)):''}</span></button>${VM.total?`<div class="vmp">${L('جاري جلب أنواع وتقييمات الأفلام من المزوّد','Fetching genres & ratings from the provider')} ${arN(VM.done)}/${arN(VM.total)}<i style="width:${VM.total?VM.done/VM.total*100:0}%"></i></div>`:''}<button class="li arf${onlyAr()?' on':''}" data-arf="1"><span>💬 ${L('العربي والمترجم بس','Arabic & subtitled only')}</span><span class="c">${onlyAr()?L('تشغيل','On'):L('إيقاف','Off')}</span></button></div>${hiddenBar(kind)}${top10Html(kind)}<div class="vgrid" id="vgrid"></div></div></div></div>`;
   S.vRendered=0;appendPosters();while(S.vRendered<=S.vf&&S.vRendered<S.vlist.length)appendPosters();
   const g=$('#vgrid');g.addEventListener('scroll',()=>{if(g.scrollTop+g.clientHeight>g.scrollHeight-700)appendPosters()});
   const f=g.querySelector('.pc.foc');if(f)f.scrollIntoView({block:'center'});
@@ -2222,6 +2249,7 @@ function bindStatic(){
         if(isNow||wasFoc)tvEnter();else{renderGrid(true);renderHero()}return}
       return}
     if(S.screen==='movies'||S.screen==='series'){const kind=S.screen;
+      const sh=e.target.closest('[data-sec]');if(sh){const o=sh.parentNode.classList.toggle('open');toggleSec(kind,sh.dataset.sec,o);return}
       const vfo=e.target.closest('[data-vfo]');if(vfo){openVF(kind);return}
       const af=e.target.closest('[data-arf]');if(af){S.settings.onlyAr=!onlyAr();saveSet();S.vf=0;renderVOD(kind);toast(onlyAr()?L('💬 يعرض العربي والمترجم بس — في كل القوائم والبحث','💬 Showing Arabic & subtitled only — in every list and search'):L('يعرض كل الأفلام','Showing everything'),2200);return}
       const uh=e.target.closest('[data-unhide]');if(uh){toggleHidden(kind,uh.dataset.unhide,false);renderVOD(kind);return}
@@ -2238,6 +2266,7 @@ function bindStatic(){
   });
   scr.addEventListener('dblclick',e=>{if(S.screen==='tv'&&e.target.closest('[data-cc],.pg.now,.pg.empty')&&S.playing&&!S.pm)enterPM()});
   scr.addEventListener('mouseover',e=>{if(S.screen!=='movies'&&S.screen!=='series')return;const pc=e.target.closest('.pc[data-p]');if(!pc)return;const i=+pc.dataset.p;if(i!==S.vf)setVF(i,true)});
+  scr.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.cats)catFilter(e.target)});
   scr.addEventListener('input',debounce(e=>{if(e.target.id==='vq'){const kind=S.screen;S.vodSearch[kind]=e.target.value;S.vlist=vodFiltered(kind);S.vf=0;S.vRendered=0;$('#vgrid').innerHTML='';appendPosters()}},250));
   scr.addEventListener('change',e=>{if(S.screen==='settings')settingsChange(e);const mv=e.target.closest('[data-dlmv]');if(mv){dlMoveTo(mv.dataset.dlmv,mv.value);return}if(S.screen==='ai'){aiChange(e);return}const hp=e.target.closest('[data-hidepick]');if(hp&&(S.screen==='movies'||S.screen==='series')){if(hp.value){toggleHidden(S.screen,hp.value,true);renderVOD(S.screen)}return}const yf=e.target.closest('[data-vqy]');if(yf&&(S.screen==='movies'||S.screen==='series')){yf.blur();(S.vodY=S.vodY||{})[S.screen]=+yf.value||0;S.vf=0;renderVOD(S.screen);return}const qf=e.target.closest('[data-vqf]');if(qf&&(S.screen==='movies'||S.screen==='series')){S.vodQ=S.vodQ||{};S.vodQ[S.screen]=qf.value;S.vf=0;renderVOD(S.screen)}});
   const st=$('#stage');
