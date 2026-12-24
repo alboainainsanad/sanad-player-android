@@ -2333,6 +2333,20 @@ if(MOB){(function(){
   const ENHK=['auto','off','normal','strong'];const enhIdx=()=>Math.max(0,ENHK.indexOf(S.settings.enh||'auto'));
   const saveEnh=i=>{if(i==null||i===1&&S.settings.enh!=='off')return;const k=ENHK[i]||'auto';if(S.settings.enh!==k){S.settings.enh=k;saveSet()}};
   const yearOf=o=>{const t=[o&&o.subItem&&(o.subItem.year||o.subItem.name),o&&o.title].filter(Boolean).join(' ');const m=String(t).match(/\b(19[2-9]\d|20[0-4]\d)\b/);return m?+m[1]:0};
+  // ---- Android Auto: hand the car favourites, recents and categories (never hidden, locked or private channels) ----
+  let carLast='';
+  function carCatalog(){const hid=hiddenSet('live'),lock=lockedSet('live');const ok=c=>c.url&&!hid.has(c.group)&&!lock.has(c.group)&&!isPriv(c.key);
+    const ch=[],ix=new Map();const add=c=>{let i=ix.get(c.key);if(i==null){i=ch.length;ix.set(c.key,i);ch.push({k:c.key,n:c.name,g:c.group,u:c.url,l:c.logo||''})}return i};
+    const list=S.live.filter(ok),byKey=new Map(list.map(c=>[c.key,c]));
+    const pick=a=>a.map(k=>byKey.get(k)).filter(Boolean).map(add);
+    const fav=pick([...S.favs]),rec=pick(S.recents.filter(k=>!isNT(k)));
+    const by=new Map();for(const c of list){let a=by.get(c.group);if(!a)by.set(c.group,a=[]);if(a.length<200)a.push(c)}
+    const names=new Map(secDefs('live').map(d=>[d[0],d[1]+' '+d[2]]));
+    const groups=[];for(const g of secSort('live',orderGroups('live',[...by.keys()].map(k=>[k,0])).map(([g])=>({g})))){if(ch.length>8000)break;groups.push({n:g.g,s:names.get(secOf('live',g.g)),c:by.get(g.g).map(add)})}
+    return{ch,fav,rec,groups}}
+  const carSync=debounce(()=>{if(!NAT.carSync||S.loading||(!S.live.length&&S.playlists.length))return;try{const j=JSON.stringify(carCatalog());if(j===carLast)return;Promise.resolve(NAT.carSync({json:j})).then(()=>{carLast=j}).catch(()=>{})}catch(e){}},2500);
+  const bi0=buildIndex;buildIndex=function(){bi0();carSync()};
+  const set0=store.set;store.set=function(k,v){const r=set0.call(store,k,v);if(['favs','pfavs','recents','hidden','locks','noTrack','playlists'].includes(k))carSync();return r};
   let playing=false;
   async function nativePlay(opts){if(playing)return null;playing=true;try{return await NAT.play(Object.assign({enh:enhIdx(),pic:picIdx(),prefSub:S.settings.subLang||'ar',subScale:[1,1.1,1.25,1.45,1.7][S.settings.subSize]||1.25},opts))}catch(e){toast(L('تعذّر فتح المشغّل: ','Could not open the player: ')+(e&&e.message||e),4000);return null}finally{playing=false}}
   // ---- live TV: always fullscreen native player with zapping list ----

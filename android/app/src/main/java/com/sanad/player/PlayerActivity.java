@@ -130,6 +130,7 @@ public class PlayerActivity extends Activity {
   protected void onCreate(Bundle s) {
     super.onCreate(s);
     current = this;
+    CarService.yieldToPhone();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     FoldFit.useWholeWindow(this);
     FoldFit.orient(this);

@@ -12,6 +12,7 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:resizeableActivity="true"
+        android:appCategory="video"
         android:banner="@drawable/tv_banner">
 
         <!-- Foldables: use the whole screen and resize live when folding / unfolding -->
@@ -32,6 +33,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Android Auto, parked: ready for when Google opens video there to other apps -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.CAR_LAUNCHER" />
+            </intent-filter>
 
         </activity>
 
@@ -41,6 +47,18 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@style/PlayerTheme"
             android:exported="false" />
+
+        <!-- Android Auto: live channels as sound -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <service
+            android:name=".CarService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -62,5 +80,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 </manifest>

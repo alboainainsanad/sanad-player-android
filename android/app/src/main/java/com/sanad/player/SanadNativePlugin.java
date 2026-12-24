@@ -62,6 +62,18 @@ public class SanadNativePlugin extends Plugin {
     call.resolve(o);
   }
 
+  /** Channel list for Android Auto. */
+  @PluginMethod
+  public void carSync(PluginCall call) {
+    try {
+      CarCatalog.save(getContext(), call.getString("json", "{}"));
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(CarService::catalogChanged);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject(e.getMessage());
+    }
+  }
+
   @PluginMethod
   public void addSubtitle(PluginCall call) {
     String text = call.getString("text", "");
