@@ -503,7 +503,7 @@ const idb={db:null,
 };
 const S={
   playlists:store.get('playlists',[]),active:store.get('active',null),
-  settings:Object.assign({fmt:'m3u8',tmdb:'',epgShift:0,clock24:false,autoplay:true,autoFs:true,aspect:'contain',enh:'auto',pic:'auto',theme:'neon',motion:'light',audioLang:'',maxq:true,subAuto:true,subLang:'ar',subSize:'m',subBg:false,subColor:'#ffffff',subdl:'',osKey:'',merge:false,pin:'',autoProbe:true,forceAr:true,mtEngine:'auto',speechSubs:true,animeJa:true,enhLive:true,enhMovies:true,enhSeries:true,setupDone:false,vf:{}},store.get('settings',{})),
+  settings:Object.assign({fmt:'m3u8',tmdb:'',epgShift:0,clock24:false,autoplay:true,autoFs:true,aspect:'contain',enh:'auto',pic:'auto',theme:'neon',motion:'light',audioLang:'',maxq:true,subAuto:true,subLang:'ar',subSize:'m',subBg:false,subColor:'#ffffff',subdl:'',osKey:'',merge:false,pin:'',autoProbe:true,forceAr:true,mtEngine:'auto',speechSubs:true,animeJa:true,scrAuto:true,enhLive:true,enhMovies:true,enhSeries:true,setupDone:false,vf:{}},store.get('settings',{})),
   favs:new Set(store.get('favs',[])),pfavs:new Set(store.get('pfavs',[])),unlocked:false,tracks:store.get('tracks',{}),anime:store.get('anime',{}),locks:store.get('locks',{}),noTrack:new Set(store.get('noTrack',[])),dls:store.get('dls',[]),recents:store.get('recents',[]),resume:store.get('resume',{}),hidden:store.get('hidden',{}),
   live:[],movies:[],series:[],epg:{},epgNames:{},info:null,serverTz:null,gOrder:null,meta:{},idx:null,qsel:{},subsFound:{},
   screen:'tv',cur:null,stack:[],
@@ -560,7 +560,7 @@ const BACK=()=>L('→ رجوع','← Back');
 function norm(s){return String(s||'').toLowerCase()
   .replace(/^\s*(\|[^|]*\||\[[^\]]*\]|[a-z]{2,4}\s*[-:|]\s+)/i,'')
   .replace(/[\(\[]\s*(19|20)\d{2}\s*[\)\]]/g,' ').replace(/\b(19|20)\d{2}\b/g,' ')
-  .replace(/\b(4k|uhd|fhd|hd|sd|hevc|h265|x265|1080p|720p|2160p|multi|sub|dub|vip)\b/gi,' ')
+  .replace(/\b(4k|uhd|fhd|hd|sd|hevc|h265|x265|1080p|720p|2160p|hdr10|hdr|dolby ?vision|dovi|hlg|multi|sub|dub|vip)\b/gi,' ')
   .replace(/^(the|a)\s+/,'').replace(/[^\p{L}\p{N}]+/gu,'')}
 const yearOf=s=>{const m=String(s||'').match(/\b(19|20)\d{2}\b/);return m?+m[0]:null};
 const cleanTitle=s=>String(s||'').replace(/^\s*(\|[^|]*\||\[[^\]]*\]|[A-Z]{2,4}\s*[-:|]\s+)/,'').replace(/\s*[\(\[]\s*(19|20)\d{2}\s*[\)\]]\s*/g,' ').replace(/\s+-\s+(19|20)\d{2}\s*$/,'').replace(/\b(4K|UHD|FHD|HEVC|1080p|720p|2160p|MULTI)\b/gi,'').replace(/[\s\-|]+$/,'').replace(/\s+/g,' ').trim()||String(s||'');
@@ -1144,7 +1144,13 @@ function findLocal(type,c){const ix=S.idx&&S.idx[type];if(!ix)return null;if(ix.
   return null}
 function movieVersions(it){if(it.kind!=='movie'||!S.idx)return[it];const arr=(S.idx.movie.byT.get(norm(it.name))||[]).filter(a=>!a.year||!it.year||a.year===it.year);if(!arr.includes(it))arr.push(it);
   return arr.slice().sort((a,b)=>qualityOf(b).r-qualityOf(a).r)}
-function selVersion(it){const vs=movieVersions(it);const k=norm(it.name)+'|'+(it.year||'');const s=S.qsel[k];const f=s&&vs.find(v=>v.key===s);return f||(S.settings.maxq?vs[0]:it)}
+function selVersion(it){const vs=movieVersions(it);const k=norm(it.name)+'|'+(it.year||'');const s=S.qsel[k];const f=s&&vs.find(v=>v.key===s);if(f)return f;if(S.scr&&S.settings.scrAuto)return versionForScreen(vs,it);return S.settings.maxq?vs[0]:it}
+/* the copy that suits this screen: sharp enough to fill it, never more than it can show or decode */
+function versionForScreen(vs,it){const lines=v=>[0,480,720,1080,2160][Math.floor(qualityOf(v).r)];const known=vs.filter(lines);if(!known.length)return it;
+  const fit=known.filter(v=>lines(v)<=S.scr.dec);const pool=fit.length?fit:known;const enough=pool.filter(v=>lines(v)>=S.scr.tier);
+  const L0=enough.length?Math.min(...enough.map(lines)):Math.max(...pool.map(lines));const c=pool.filter(v=>lines(v)===L0);
+  const isH=v=>!!qualityOf(v).hdr;return c.find(v=>v.key===it.key&&isH(v)===!!S.scr.hdr)||c.find(v=>isH(v)===!!S.scr.hdr)||c.find(v=>v.key===it.key)||c[0]}
+const scrText=()=>{const s=S.scr;if(!s)return '';const k={tv:L('تلفزيون','TV'),fold:L('فولد مفتوح','Open foldable'),tablet:L('شاشة كبيرة','Large screen'),phone:L('جوال','Phone')}[s.kind]||'';return `${k} · ${s.w}×${s.h} · ${s.hz}Hz${s.hdr?' · HDR':''} ← ${L('الجودة المناسبة','Best quality')}: ${s.tier>=2160?'4K':s.tier+'p'}`}
 
 /* ================= معلومات الأفلام (TMDB) ================= */
 const TMDB='https://api.themoviedb.org/3',IMG='https://image.tmdb.org/t/p/';const tcache=new Map();
@@ -1700,7 +1706,7 @@ async function renderDetail(){const it=S.cur.item;const tok=S.detTok=Math.random
 function refreshDetail(focus){if(S.screen!=='detail')return;const it=S.cur.item;const d=$('#det');const sc=d.scrollTop;d.innerHTML=detailHTML(it,S.meta[it.key]||null);d.scrollTop=sc;bindDetail(it,focus)}
 function detailHTML(it,m0){const loading=!m0;const m=m0||{title:it.title||it.name,poster:it.logo,plot:it.plot||'',year:it.year,rating:it.rating,cast:[]};const isS=it.kind==='series';let btns='',qrow='';
   if(!isS){const vs=movieVersions(it);const ver=selVersion(it);const r=S.resume[ver.key]||S.resume[it.key];
-    if(vs.length>1){let n=0;const unk=vs.filter(v=>!qualityOf(v).q).length;qrow=`<div class="qrow">${L('الجودة:','Quality:')} ${vs.map((v,i)=>{const q=(qualityOf(v).q||(L('عادية','Standard')+(unk>1?' '+arN(++n):'')))+(plName(v)?' · '+esc(plName(v)):'');return `<button class="qv${v.key===ver.key?' on':''}" data-qv="${i}">${q}</button>`}).join('')}</div>`}
+    if(vs.length>1){let n=0;const unk=vs.filter(v=>!qualityOf(v).q).length;qrow=`<div class="qrow">${L('الجودة:','Quality:')} ${vs.map((v,i)=>{const q=(qualityOf(v).q||(L('عادية','Standard')+(unk>1?' '+arN(++n):'')))+(qualityOf(v).hdr?' HDR':'')+(plName(v)?' · '+esc(plName(v)):'');return `<button class="qv${v.key===ver.key?' on':''}" data-qv="${i}">${q}</button>`}).join('')}</div>`}
     if(r&&!r.done&&r.pos>30)btns+=`<button class="bt p" data-d="resume">▶ ${L('متابعة من','Resume from')} ${fmtSec(r.pos)}</button><button class="bt" data-d="play">⟲ ${L('من البداية','From the start')}</button>`;else btns+=`<button class="bt p" data-d="play">▶ ${L('تشغيل','Play')}${qualityOf(ver).q?' · '+qualityOf(ver).q:''}</button>`}
   else{const t=seriesTarget(it,m);if(t)btns+=`<button class="bt p" data-d="splay">▶ ${t.resume?L('متابعة','Resume'):L('تشغيل','Play')} ${L(`الموسم ${arN(t.season)} الحلقة ${arN(t.ep.episode_num)}`,`S${t.season} E${t.ep.episode_num}`)}</button>`;else if(loading)btns+=`<button class="bt p" disabled>${L('جاري تحميل الحلقات…','Loading episodes…')}</button>`}
   btns+=`<button class="bt" data-d="fav">${S.favs.has(it.key)?'★ '+L('في المفضلة','In favorites'):'☆ '+L('أضف للمفضلة','Add to favorites')}</button>`;
@@ -2069,6 +2075,7 @@ function setContent(c){const P=pl();
     ${optSw('forceAr',L('🤖 ترجمة عربية إجبارية','🤖 Forced Arabic subtitles'),L('إذا ما فيه ترجمة عربية: يترجم أي ترجمة ثانية (مدمجة أو من النت) للعربي تلقائياً، وإذا ما فيه ترجمة أبداً يولّدها من الصوت (على الماك)','If no Arabic subtitles exist: machine-translate any other subtitle (embedded or online) to Arabic; if there are none at all, generate them from the audio (Mac)'))}${isApp()?optSw('speechSubs',L('🎙 توليد الترجمة من الصوت (Whisper)','🎙 Generate subtitles from speech (Whisper)'),L('يحتاج تنزيل محرك الكلام مرة وحدة (~٣٠٠ ميجا) ويشتغل على كرت الشاشة','Downloads the speech model once (~300 MB), runs on the GPU')):''}
     <div class="opt"><div class="f"><b>🌐 ${L('محرك الترجمة الآلية','Machine translation engine')}</b><small>${L('«تلقائي»: الماك والآيفون من النت (أدق) ولو ما فيه نت يترجم على الجهاز، والأندرويد على الجهاز (Google ML Kit). «من النت»: أدق دائماً. «على الجهاز»: بدون إنترنت','“Auto”: Mac/iPhone online (best) with on-device fallback; Android on-device (Google ML Kit). “Online”: always best quality. “On-device”: offline')}</small></div><select class="in" data-sel="mtEngine">${[['auto',L('تلقائي','Auto')],['online',L('من النت (أدق)','Online (best)')],['device',L('على الجهاز','On-device')]].map(([v,n])=>`<option value="${v}" ${(S.settings.mtEngine||'auto')===v?'selected':''}>${n}</option>`).join('')}</select></div>
     ${optSw('onlyAr',L('💬 العربي والمترجم بس','💬 Arabic & subtitled only'),L('يخفي من كل قوائم الأفلام والمسلسلات والبحث أي عمل مو عربي ولا مترجم (حسب تسمية المزوّد والمسارات المكتشفة)','Hides anything that is neither Arabic nor Arabic-subtitled from every list and search (based on provider labels and detected tracks)'))}
+    ${S.scr?optSw('scrAuto',L('🖥 الجودة حسب الشاشة','🖥 Match quality to the screen'),L('يتعرف على شاشتك ويختار لها النسخة والدقة المناسبة. إذا طفيته يشتغل خيار «أعلى جودة»','Detects your screen and picks the version and resolution that suit it. Turn off to use “highest quality” instead')+`<br><b dir="auto">${scrText()}</b>`):''}
     ${optSw('maxq',L('أعلى جودة متوفرة دائماً','Always use the highest quality'),L('يختار نسخة 4K أو FHD من الفيلم إذا كانت موجودة في اشتراكك، ويشغّل أعلى جودة في البث بدل التلقائي','Picks the 4K or FHD version of a movie when your subscription has one, and plays the stream\'s top quality instead of auto'))}
     ${optSw('autoplay',L('تشغيل آخر قناة عند فتح البرنامج','Play the last channel on start'),L('يكمل من آخر قناة كنت تشوفها','Continues from the channel you were watching'))}${optSw('autoFs',L('ملء الشاشة تلقائياً','Fullscreen automatically'),L('يدخل ملء الشاشة عند فتح قناة أو فيلم','Goes fullscreen when you open a channel or movie'))}
     <div class="opt"><div class="f"><b>${L('صيغة البث المباشر (إكستريم)','Live stream format (Xtream)')}</b><small>${L('إذا القنوات ما تشتغل جرّب الصيغة الثانية','If channels won\'t play, try the other format')}</small></div><select class="in" data-sel="fmt"><option value="m3u8" ${S.settings.fmt==='m3u8'?'selected':''}>HLS (m3u8)</option><option value="ts" ${S.settings.fmt==='ts'?'selected':''}>MPEG-TS (ts)</option></select></div>
@@ -2333,6 +2340,9 @@ if(MOB){(function(){
   const ENHK=['auto','off','normal','strong'];const enhIdx=()=>Math.max(0,ENHK.indexOf(S.settings.enh||'auto'));
   const saveEnh=i=>{if(i==null||i===1&&S.settings.enh!=='off')return;const k=ENHK[i]||'auto';if(S.settings.enh!==k){S.settings.enh=k;saveSet()}};
   const yearOf=o=>{const t=[o&&o.subItem&&(o.subItem.year||o.subItem.name),o&&o.title].filter(Boolean).join(' ');const m=String(t).match(/\b(19[2-9]\d|20[0-4]\d)\b/);return m?+m[1]:0};
+  // ---- screen type and real resolution; asked again when the device folds, unfolds or moves to another display ----
+  const readScreen=()=>{if(!NAT.screen)return;Promise.resolve(NAT.screen()).then(s=>{if(!s||!s.tier)return;const k=S.scr&&S.scr.tier;S.scr=s;if(k!==s.tier&&S.screen==='detail'&&S.cur)refreshDetail(false)}).catch(()=>{})};
+  readScreen();window.addEventListener('resize',debounce(readScreen,400));
   // ---- Android Auto: hand the car favourites, recents and categories (never hidden, locked or private channels) ----
   let carLast='';
   function carCatalog(){const hid=hiddenSet('live'),lock=lockedSet('live');const ok=c=>c.url&&!hid.has(c.group)&&!lock.has(c.group)&&!isPriv(c.key);
@@ -2348,7 +2358,7 @@ if(MOB){(function(){
   const bi0=buildIndex;buildIndex=function(){bi0();carSync()};
   const set0=store.set;store.set=function(k,v){const r=set0.call(store,k,v);if(['favs','pfavs','recents','hidden','locks','noTrack','playlists'].includes(k))carSync();return r};
   let playing=false;
-  async function nativePlay(opts){if(playing)return null;playing=true;try{return await NAT.play(Object.assign({enh:enhIdx(),pic:picIdx(),prefSub:S.settings.subLang||'ar',subScale:[1,1.1,1.25,1.45,1.7][S.settings.subSize]||1.25},opts))}catch(e){toast(L('تعذّر فتح المشغّل: ','Could not open the player: ')+(e&&e.message||e),4000);return null}finally{playing=false}}
+  async function nativePlay(opts){if(playing)return null;playing=true;try{return await NAT.play(Object.assign({scr:S.settings.scrAuto!==false,enh:enhIdx(),pic:picIdx(),prefSub:S.settings.subLang||'ar',subScale:[1,1.1,1.25,1.45,1.7][S.settings.subSize]||1.25},opts))}catch(e){toast(L('تعذّر فتح المشغّل: ','Could not open the player: ')+(e&&e.message||e),4000);return null}finally{playing=false}}
   // ---- live TV: always fullscreen native player with zapping list ----
   const origPlayChannel=playChannel;
   playChannel=function(ch,o={}){if(!ch)return;if(!userGesture()){S.playing=ch;return}

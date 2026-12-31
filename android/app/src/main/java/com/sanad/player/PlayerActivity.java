@@ -142,6 +142,8 @@ public class PlayerActivity extends Activity {
     ep.mode = opts.optInt("enh", 0);
     ep.pic = opts.optInt("pic", 0);
     ep.year = opts.optInt("year", 0);
+    matchScreen = opts.optBoolean("scr", true);
+    screen = ScreenProfile.of(this);
     DisplayMetrics dm = getResources().getDisplayMetrics();
     ep.targetH = Math.min(Math.max(Math.min(dm.widthPixels, dm.heightPixels), 720), 2160);
 
@@ -407,6 +409,33 @@ public class PlayerActivity extends Activity {
     boolean open = FoldFit.isOpen(this);
     if (open != foldOpen) { foldOpen = open; loadPicture(); }
     applyAspect();
+    screen = ScreenProfile.of(this);
+    limitToScreen();
+  }
+
+  // ---- match the video to the screen ----
+  ScreenProfile screen;
+  boolean matchScreen = true, fixedSurface = false;
+
+  /** Adaptive streams: pick the rendition that fills this screen, not more and not less. */
+  void limitToScreen() {
+    if (!matchScreen || player == null) return;
+    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+        .setViewportSize(screen.tier * 16 / 9, screen.tier, false).build());
+  }
+
+  /** 4K TVs draw apps at 1080p: give a 4K film a 4K surface and, if the box is sending less, switch it up. */
+  void sharpenOutput() {
+    Format f = player == null ? null : player.getVideoFormat();
+    View v = view.getVideoSurfaceView();
+    if (!matchScreen || f == null || f.height <= 0 || !(v instanceof SurfaceView)) return;
+    boolean sharper = f.height > screen.uiShort * 1.2f && screen.shortPx > screen.uiShort;
+    if (!hdr && sharper) { ((SurfaceView) v).getHolder().setFixedSize(f.width, f.height); fixedSurface = true; }
+    else if (fixedSurface) { ((SurfaceView) v).getHolder().setSizeFromLayout(); fixedSurface = false; }
+    if (!"tv".equals(screen.kind)) return;
+    int mode = ScreenProfile.sharperMode(this, f.height);
+    WindowManager.LayoutParams p = getWindow().getAttributes();
+    if (mode != 0 && p.preferredDisplayModeId != mode) { p.preferredDisplayModeId = mode; getWindow().setAttributes(p); }
   }
 
   final Runnable badgeTick = new Runnable() { public void run() { updateBadge(); ui.postDelayed(this, 1000); } };
@@ -439,6 +468,7 @@ public class PlayerActivity extends Activity {
     String pa = opts.optString("prefAudio", "");
     if (!pa.isEmpty()) tp.setPreferredAudioLanguage(pa);
     player.setTrackSelectionParameters(tp.build());
+    limitToScreen();
     view.setPlayer(player);
     player.addListener(new Player.Listener() {
       @Override public void onPlaybackStateChanged(int st) {
@@ -457,7 +487,7 @@ public class PlayerActivity extends Activity {
         errTv.setVisibility(View.VISIBLE);
       }
       @Override public void onTracksChanged(Tracks tracks) { checkHdr(tracks); checkSubs(tracks); }
-      @Override public void onVideoSizeChanged(VideoSize vs) { updateBadge(); bars.reset(); layoutPicture(); }
+      @Override public void onVideoSizeChanged(VideoSize vs) { updateBadge(); bars.reset(); layoutPicture(); sharpenOutput(); }
       @Override public void onCues(CueGroup cg) {
         if (!mtOn) return;
         StringBuilder b = new StringBuilder();
@@ -715,6 +745,7 @@ public class PlayerActivity extends Activity {
       }
     }
     if (!badgeExtra.isEmpty()) b.append("  · ").append(badgeExtra);
+    if (matchScreen && screen != null) b.append("  · 🖥 شاشة ").append(screen.label());
     badgeTv.setText(b.toString());
   }
 

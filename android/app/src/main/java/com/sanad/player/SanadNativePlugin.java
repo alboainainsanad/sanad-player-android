@@ -39,6 +39,27 @@ public class SanadNativePlugin extends Plugin {
     call.resolve(o);
   }
 
+  /** Screen type, real panel resolution and the video quality that suits it. */
+  @PluginMethod
+  public void screen(PluginCall call) {
+    getActivity().runOnUiThread(() -> {
+      try {
+        ScreenProfile s = ScreenProfile.of(getActivity());
+        JSObject o = new JSObject();
+        o.put("kind", s.kind);
+        o.put("w", s.longPx);
+        o.put("h", s.shortPx);
+        o.put("hz", s.hz);
+        o.put("hdr", s.hdr);
+        o.put("dec", s.decLines);
+        o.put("tier", s.tier);
+        call.resolve(o);
+      } catch (Exception e) {
+        call.reject(e.getMessage());
+      }
+    });
+  }
+
   @PluginMethod
   public void play(PluginCall call) {
     Intent i = new Intent(getContext(), PlayerActivity.class);
